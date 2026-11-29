@@ -977,7 +977,22 @@ export function LiveCallScreen({
 
     await speakAndWait(trimmed, detectedLang);
 
-    if (/otp|registration|account number|verify/i.test(trimmed)) {
+    const isAskingHowToHelp =
+      /(?:how can i help|how may i help|what can i do|ఎలా సహాయం|क्या सहायता|क्या मदद|எப்படி உதவ|কীভাবে সাহায্য|कशी मदत|શું મદદ|ಹೇಗೆ ಸಹಾಯ|എങ്ങനെ സഹായിക്കാം|ਕੀ ਮਦਦ)/i.test(
+        trimmed
+      );
+    const isTrueFarewell =
+      !isAskingHowToHelp &&
+      /(?:goodbye|good\s*bye|\bbye\b|have a (?:good|great|nice) day|thank you for calling|thanks for calling|take care|कॉल करने के लिए धन्यवाद|आपका दिन शुभ|धन्यवाद[।.,\s]*नमस्ते|ध्यान रखें|अलविदा|కాల్ చేసినందుకు ధన్యవాదాలు|శుభప్రదంగా|శుభ దినం|ధన్యవాదాలు[.,\s]*నమస్కారం|మళ్ళీ కలుద్దాం|அழைத்ததற்கு நன்றி|இனிய நாள்|நன்றி[.,\s]*வணக்கம்|நலமுடன் இருங்கள்|কল করার জন্য ধন্যবাদ|দিনটি শুভ|শুভ দিন|ধন্যবাদ[।.,\s]*নমস্কার|বিদায়|कॉल केल्याबद्दल धन्यवाद|दिवस शुभ असो|शुभ दिवस|धन्यवाद[।.,\s]*नमस्कार|काळजी घ्या|કૉલ કરવા બદલ આભાર|દિવસ શુભ|શુભ દિવસ|આભાર[।.,\s]*નમસ્તે|આવજો|ಕರೆ ಮಾಡಿದ್ದಕ್ಕಾಗಿ ಧನ್ಯವಾದಗಳು|ಶುಭ ದಿನ|ಧನ್ಯವಾದಗಳು[.,\s]*ನಮಸ್ಕಾರ|ಮತ್ತೆ ಸಿಗೋಣ|വിളിച്ചതിന് നന്ദി|നല്ലൊരു ദിവസം|ശുഭദിനം|നന്ദി[.,\s]*നമസ്കാരം|വിട|ਕਾਲ ਕਰਨ ਲਈ ਧੰਨਵਾਦ|ਦਿਨ ਸ਼ੁਭ|ਸ਼ੁਭ ਦਿਨ|ਧੰਨਵਾਦ[।.,\s]*ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ|ਅਲਵਿਦਾ)/i.test(
+        trimmed
+      );
+
+    if (
+      !isTrueFarewell &&
+      /(?:otp|registration|account number|verify|ధృవీక|నమోదు|पंजीकरण|सत्याप|सही 6|சரிபார்க்க|যাচাই|पडताळणी|ચકાસ|ದೃಢೀಕರಿಸಿ|സ്ഥിരീകരിക്ക|ਪੁਸ਼ਟੀ)/i.test(
+        trimmed
+      )
+    ) {
       verificationActiveRef.current = true;
       setCallStage('verify');
       setVerificationKind(
@@ -986,11 +1001,7 @@ export function LiveCallScreen({
       return;
     }
 
-    if (
-      /goodbye|bye|thank you for calling|నమస్కారం|नमस्ते|வணக்கம்|নমস্কার|नमस्कार|નમસ્તે|ನಮಸ್ಕಾರ|നമസ്കാരം|ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ/i.test(
-        trimmed
-      )
-    ) {
+    if (isTrueFarewell) {
       callEndedRef.current = true;
       setCallEnded(true);
       setCallStage('close');

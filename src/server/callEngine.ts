@@ -552,9 +552,19 @@ function hasTicketOrReference(text: string, scenarioTicket: string): boolean {
   return false;
 }
 
-function hasFarewell(text: string): boolean {
-  return /(?:goodbye|good\s*bye|\bbye\b|have a (?:good|great|nice) day|thank you for calling|धन्यवाद।?\s*नमस्ते|आपका दिन शुभ|ध्यान रखें|నమస్కారం|వందనాలు|இனிய நாள்|நன்றி\s*,?\s*வணக்கம்|দিনটি শুভ|शुभ असो|દિવસ શુભ|ಶುಭ ದಿನ|ശുഭദിനം|ਸ਼ੁਭ ਦਿਨ)/i.test(
+function isAskingHowToHelp(text: string): boolean {
+  return /(?:how can i help|how may i help|what can i do|ఎలా సహాయం|क्या सहायता|क्या मदद|எப்படி உதவ|কীভাবে সাহায্য|कशी मदत|શું મદદ|ಹೇಗೆ ಸಹಾಯ|എങ്ങനെ സഹായിക്കാം|ਕੀ ਮਦਦ)/i.test(
     text
+  );
+}
+
+function hasFarewell(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || isAskingHowToHelp(trimmed)) {
+    return false;
+  }
+  return /(?:goodbye|good\s*bye|\bbye\b|have a (?:good|great|nice) day|thank you for calling|thanks for calling|take care|कॉल करने के लिए धन्यवाद|आपका दिन शुभ|धन्यवाद[।.,\s]*नमस्ते|ध्यान रखें|अलविदा|కాల్ చేసినందుకు ధన్యవాదాలు|శుభప్రదంగా|శుభ దినం|ధన్యవాదాలు[.,\s]*నమస్కారం|మళ్ళీ కలుద్దాం|அழைத்ததற்கு நன்றி|இனிய நாள்|நன்றி[.,\s]*வணக்கம்|நலமுடன் இருங்கள்|কল করার জন্য ধন্যবাদ|দিনটি শুভ|শুভ দিন|ধন্যবাদ[।.,\s]*নমস্কার|বিদায়|कॉल केल्याबद्दल धन्यवाद|दिवस शुभ असो|शुभ दिवस|धन्यवाद[।.,\s]*नमस्कार|काळजी घ्या|કૉલ કરવા બદલ આભાર|દિવસ શુભ|શુભ દિવસ|આભાર[।.,\s]*નમસ્તે|આવજો|ಕರೆ ಮಾಡಿದ್ದಕ್ಕಾಗಿ ಧನ್ಯವಾದಗಳು|ಶುಭ ದಿನ|ಧನ್ಯವಾದಗಳು[.,\s]*ನಮಸ್ಕಾರ|ಮತ್ತೆ ಸಿಗೋಣ|വിളിച്ചതിന് നന്ദി|നല്ലൊരു ദിവസം|ശുഭദിനം|നന്ദി[.,\s]*നമസ്കാരം|വിട|ਕਾਲ ਕਰਨ ਲਈ ਧੰਨਵਾਦ|ਦਿਨ ਸ਼ੁਭ|ਸ਼ੁਭ ਦਿਨ|ਧੰਨਵਾਦ[।.,\s]*ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ|ਅਲਵਿਦਾ)/i.test(
+    trimmed
   );
 }
 
@@ -683,10 +693,16 @@ function buildFallbackAgentResponse(
     };
   }
 
+  const isAutoNonTerminalStage =
+    Boolean(session.lastCalleeResponse) &&
+    lastCalleeStage !== 'close' &&
+    lastCalleeStage !== 'answer' &&
+    !session.lastCalleeResponse?.callEnded;
+
   if (
     lastCalleeStage === 'close' ||
     session.lastCalleeResponse?.callEnded ||
-    hasFarewell(calleeMsg)
+    (!isAutoNonTerminalStage && hasFarewell(calleeMsg))
   ) {
     return {
       action: 'end',
@@ -696,7 +712,9 @@ function buildFallbackAgentResponse(
     };
   }
 
-  const hasTicket = hasTicketOrReference(calleeMsg, session.scenario.ticket);
+  const hasTicket =
+    hasTicketOrReference(calleeMsg, session.scenario.ticket) ||
+    Boolean(lastCalleeStage === 'answer' && session.lastCalleeResponse?.ticket);
   const hasResolution =
     lastCalleeStage === 'answer' || hasResolutionOrTimeframe(calleeMsg);
 
@@ -747,6 +765,7 @@ function buildFallbackAgentResponse(
   }
 
   if (!session.agentHasIntroduced || lastCalleeStage === 'human') {
+    session.agentHasIntroduced = true;
     return {
       action: 'say',
       say: scripts.agentIntroduce(
@@ -1108,15 +1127,45 @@ export async function stepAgent(
     });
   }
 
-  const calleeGaveResolution = hasResolutionOrTimeframe(cleanCalleeMsg);
-  const calleeGaveTicket = hasTicketOrReference(cleanCalleeMsg, session.scenario.ticket);
+  const lastCalleeStage = session.lastCalleeResponse?.stage;
+  const calleeGaveResolution =
+    lastCalleeStage === 'answer' || hasResolutionOrTimeframe(cleanCalleeMsg);
+  const calleeGaveTicket =
+    hasTicketOrReference(cleanCalleeMsg, session.scenario.ticket) ||
+    Boolean(lastCalleeStage === 'answer' && session.lastCalleeResponse?.ticket);
   const calleeSaidGoodbye = hasFarewell(cleanCalleeMsg);
   const scripts = CALL_FALLBACKS[langCode];
+
+  const isMenuStage =
+    lastCalleeStage === 'menu1' ||
+    lastCalleeStage === 'menu2' ||
+    lastCalleeStage === 'menu3';
+  const isHoldStage = lastCalleeStage === 'hold';
+  const isVerifyStage =
+    lastCalleeStage === 'verify' ||
+    Boolean(session.lastCalleeResponse?.needsVerification);
+
+  const canEndCallNow = session.lastCalleeResponse
+    ? lastCalleeStage === 'close' ||
+      Boolean(session.lastCalleeResponse.callEnded) ||
+      lastCalleeStage === 'answer' ||
+      calleeGaveTicket ||
+      (calleeGaveResolution &&
+        (session.agentAskedForTicket || session.agentReceivedResolution))
+    : calleeSaidGoodbye ||
+      calleeGaveTicket ||
+      (calleeGaveResolution &&
+        (session.agentAskedForTicket || session.agentReceivedResolution)) ||
+      (session.agentHasIntroduced && session.agentAskedForTicket);
 
   let usedFallback = false;
   if (
     !agentResult ||
-    (agentResult.say && !matchesTargetScript(agentResult.say, langCode, session))
+    (agentResult.say && !matchesTargetScript(agentResult.say, langCode, session)) ||
+    (isMenuStage && agentResult.action !== 'press') ||
+    (isHoldStage && agentResult.action === 'end') ||
+    (isVerifyStage && agentResult.action !== 'ask_user_to_join') ||
+    (agentResult.action === 'end' && !canEndCallNow)
   ) {
     agentResult = buildFallbackAgentResponse(session, cleanCalleeMsg, langCode);
     usedFallback = true;
@@ -1154,12 +1203,14 @@ export async function stepAgent(
           say: scripts.agentAskTicket,
           digit: null,
         };
-      } else {
+      } else if (canEndCallNow) {
         agentResult = {
           action: 'end',
           say: scripts.agentEndAfterAnswer,
           digit: null,
         };
+      } else {
+        agentResult = buildFallbackAgentResponse(session, cleanCalleeMsg, langCode);
       }
       usedFallback = true;
     } else if (
@@ -1217,18 +1268,32 @@ export async function stepAgent(
     session.agentReceivedResolution = true;
   }
 
-  // Ensure first spoken line introduces Intazaar as an AI assistant unless we already reached ticket ask or call end
+  // Ensure first spoken line introduces Intazaar AND clearly states the issue across all 10 languages
   if (
     agentResult.action === 'say' &&
     agentResult.say &&
     !session.agentHasIntroduced
   ) {
-    if (
-      !calleeGaveResolution &&
-      !/ai|इंटज़ार|इंतज़ार|ఇంతజార్|இன்தசார்|ইন্তেজার|इंतजार|ಇಂತಜಾರ್|ഇന്തസാർ|ਇੰਤਜ਼ਾਰ|ఏఐ|ஏஐ|এআই|एआय|એઆઈ|ಎಐ|എഐ|ਏਆਈ|सहायक|సహాయకు|உதவியாளர்|সহকারী|सहाय्यक|સಹાયક|ಸಹಾಯಕ|സഹായി|ਸਹਾਇਕ/i.test(
+    const mentionsIntazaar =
+      /ai|इंटज़ार|इंतज़ार|ఇంతజార్|இன்தசார்|ইন্তেজার|इंतजार|ಇಂತಜಾರ್|ഇന്തസാർ|ਇੰਤਜ਼ਾਰ|ఏఐ|ஏஐ|এআই|एआय|એઆઈ|ಎಐ|എഐ|ਏਆਈ|सहायक|సహాయకు|உதவியாளர்|সহকারী|सहाय्यक|સಹાયક|ಸಹಾಯಕ|സഹായി|ਸਹਾਇਕ/i.test(
         agentResult.say
-      )
-    ) {
+      );
+    const mentionsIssueByScenario =
+      session.scenarioId === 'bank'
+        ? /(?:payment|transaction|fail|money|return|refund|₹|rs|rupee|भुगतान|पैसे|लेनदेन|असफल|చెల్లింపు|డబ్బు|విఫల|பரிவர்த்தனை|பணம்|தோல்வி|পেমেন্ট|টাকা|ব্যর্থ|पेमेंट|पैसे|अयशस्वी|ચુકવણી|પૈસા|નિષ્ફળ|ಪಾವತಿ|ಹಣ|ವಿಫಲ|പേയ്‌മെന്റ്|പണം|പരാജയ|ਭੁਗਤਾਨ|ਪੈਸੇ|ਅਸਫਲ)/i.test(
+            agentResult.say
+          )
+        : session.scenarioId === 'scholarship'
+          ? /(?:scholarship|fund|money|arrived|status|छात्रवृत्ति|राशि|पैसा|స్కాలర్‌షిప్|డబ్బు|నిధుల|உதவித்தொகை|பணம்|বৃত্তি|টাকা|शिष्यवृत्ती|रक्कम|શિષ્યવૃત્તિ|પૈસા|ವಿದ್ಯಾರ್ಥಿವೇತನ|ಹಣ|സ്കോളർഷിപ്പ്|തുക|ਵਜ਼ੀਫ਼|ਰਕਮ)/i.test(
+              agentResult.say
+            )
+          : session.scenarioId === 'dth'
+            ? /(?:signal|tv|set-top|working|सिग्नल|टीवी|సిగ్నల్|టీవీ|சிக்னல்|டிவி|সিগন্যাল|টিভি|सिग्नल|टीव्ही|સિગ્નલ|ટીવી|ಸಿಗ್ನಲ್|ಟಿವಿ|സിഗ്നൽ|ടിവി|ਸਿਗਨਲ|ਟੀਵੀ)/i.test(
+                agentResult.say
+              )
+            : agentResult.say.trim().length >= 45 && !isAskingHowToHelp(agentResult.say);
+
+    if (!calleeGaveResolution && (!mentionsIntazaar || !mentionsIssueByScenario)) {
       agentResult.say = scripts.agentIntroduce(
         session.userName,
         session.scenarioId,
