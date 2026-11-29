@@ -1,0 +1,6 @@
+{
+  "name": "Intazaar",
+  "description": "Intazaar — voice-first helpline assistant for India. The waiting is on us.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

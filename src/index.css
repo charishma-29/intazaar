@@ -1,0 +1,68 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    font-family: 'DM Sans', 'Noto Sans', system-ui, -apple-system, sans-serif;
+    background-color: #F7F8FC;
+    color: #0F172A;
+    font-size: 18px;
+    line-height: 1.5;
+  }
+
+  html.dark body {
+    background-color: #020617;
+    color: #F1F5F9;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Plus Jakarta Sans', 'DM Sans', 'Noto Sans', system-ui, sans-serif;
+  }
+}
+
+@keyframes callRingPulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.36);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.36);
+    opacity: 0;
+  }
+}
+
+@keyframes callWaveBar {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.call-ring-pulse {
+  animation: callRingPulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.call-ring-pulse-delayed {
+  animation: callRingPulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) 0.9s infinite;
+}
+
+.call-wave-bar {
+  transform-origin: center bottom;
+  animation: callWaveBar 0.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

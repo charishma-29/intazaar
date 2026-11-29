@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        function isViteWsError(val) {
+          return /WebSocket closed without opened|failed to connect to websocket|\[vite\]\s*connecting|\[vite\]\s*server connection lost|@vite\/client/i.test(
+            String(val || '')
+          );
+        }
+        ['error', 'warn', 'debug'].forEach(function (method) {
+          var orig = console[method];
+          if (typeof orig !== 'function') return;
+          console[method] = function () {
+            for (var i = 0; i < arguments.length; i += 1) {
+              if (isViteWsError(arguments[i])) {
+                return;
+              }
+            }
+            return orig.apply(console, arguments);
+          };
+        });
+        window.addEventListener(
+          'unhandledrejection',
+          function (event) {
+            var reason = event && event.reason;
+            var msg =
+              (reason && reason.message) ||
+              (typeof reason === 'string' ? reason : '');
+            var stack = (reason && reason.stack) || '';
+            if (
+              isViteWsError(msg) ||
+              isViteWsError(stack) ||
+              isViteWsError(reason)
+            ) {
+              event.preventDefault();
+              if (typeof event.stopImmediatePropagation === 'function') {
+                event.stopImmediatePropagation();
+              }
+            }
+          },
+          true
+        );
+        window.addEventListener(
+          'error',
+          function (event) {
+            var msg = (event && event.message) || '';
+            var file = (event && event.filename) || '';
+            var errStack = (event && event.error && event.error.stack) || '';
+            if (
+              isViteWsError(msg) ||
+              isViteWsError(file) ||
+              isViteWsError(errStack)
+            ) {
+              event.preventDefault();
+              if (typeof event.stopImmediatePropagation === 'function') {
+                event.stopImmediatePropagation();
+              }
+            }
+          },
+          true
+        );
+      })();
+    </script>
+    <title>Intazaar — the waiting is on us.</title>
+    <meta name="description" content="Intazaar is a voice-first helpline assistant for India. Tell us your problem and let us wait on hold for you." />
+    <meta property="og:title" content="Intazaar — the waiting is on us." />
+    <meta property="og:description" content="Voice-first helpline assistant for India. The waiting is on us." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#F7F8FC] text-slate-900 antialiased selection:bg-[#3F51B5]/15 selection:text-[#3F51B5]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
