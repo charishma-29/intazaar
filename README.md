@@ -14,7 +14,7 @@
 - **Human-in-the-Loop Security:** Pauses and hands control back to you whenever sensitive verification (like an OTP) is required.
 - **Native-Language Summary:** Delivers a clear post-call report and case reference ID in your own language.
 
-## How to Run Locally
+## How to Run Locally.
 
 **Prerequisites:** Node.js (LTS)
 
